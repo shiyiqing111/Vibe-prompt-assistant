@@ -1,0 +1,5 @@
+{
+  "name": "Vibe Prompt Assistant",
+  "description": "A speech-to-prompt tool for AI-assisted programming, converting raw thoughts into structured prompts.",
+  "requestFramePermissions": ["microphone"]
+}
