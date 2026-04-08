@@ -4,7 +4,6 @@
 
 一个极简的语音转 Prompt 工具，让你通过自然说话的方式快速构建高质量的编程任务指令。
 
-**在线体验：** https://traevibe-prompt-assistant0ied.vercel.app/
 
 ---
 
