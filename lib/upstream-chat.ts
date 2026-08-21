@@ -4,7 +4,7 @@ import {
   DEFAULT_PROMPT_TYPE,
   DEFAULT_TEMPERATURE,
   type PromptType,
-} from './prompt-templates';
+} from './prompt-templates.js';
 
 export type UpstreamConfig = {
   apiKey: string;

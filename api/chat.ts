@@ -1,5 +1,5 @@
-import { BadRequestError, parseOptimizeRequest } from '../lib/parse-request';
-import { callUpstreamChat } from '../lib/upstream-chat';
+import { BadRequestError, parseOptimizeRequest } from '../lib/parse-request.js';
+import { callUpstreamChat } from '../lib/upstream-chat.js';
 
 export const config = {
   maxDuration: 60,

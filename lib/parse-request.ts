@@ -1,11 +1,11 @@
-import { DEFAULT_MODEL, isAllowedModel } from './models';
+import { DEFAULT_MODEL, isAllowedModel } from './models.js';
 import {
   DEFAULT_PROMPT_TYPE,
   DEFAULT_TEMPERATURE,
   isPromptType,
   MAX_USER_INPUT_LENGTH,
   type PromptType,
-} from './prompt-templates';
+} from './prompt-templates.js';
 
 export type OptimizeRequest = {
   userInput: string;
