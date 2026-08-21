@@ -2,6 +2,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
 import {defineConfig, loadEnv} from 'vite';
+import {BadRequestError, parseOptimizeRequest} from './lib/parse-request';
 import {callUpstreamChat} from './lib/upstream-chat';
 
 function apiChatDevPlugin(mode: string) {
@@ -31,31 +32,38 @@ function apiChatDevPlugin(mode: string) {
           req.on('data', (chunk: Buffer) => chunks.push(chunk));
           req.on('end', async () => {
             try {
-              const body = JSON.parse(Buffer.concat(chunks).toString());
-              const text = await callUpstreamChat(body.userInput, {
-                apiKey:
-                  env.OPENAI_API_KEY || env.VITE_OPENAI_API_KEY || '',
-                baseURL: (() => {
-                  const raw =
-                    env.OPENAI_BASE_URL ||
-                    env.VITE_OPENAI_BASE_URL ||
-                    'https://api.openai.com';
-                  return raw.endsWith('/v1')
-                    ? raw
-                    : `${raw.replace(/\/$/, '')}/v1`;
-                })(),
-                model:
-                  env.OPENAI_MODEL ||
-                  env.VITE_OPENAI_MODEL ||
-                  'gemini-3-pro-preview',
-              });
+              const {userInput, ...options} = parseOptimizeRequest(
+                Buffer.concat(chunks).toString(),
+              );
+              const text = await callUpstreamChat(
+                userInput,
+                {
+                  apiKey:
+                    env.OPENAI_API_KEY || env.VITE_OPENAI_API_KEY || '',
+                  baseURL: (() => {
+                    const raw =
+                      env.OPENAI_BASE_URL ||
+                      env.VITE_OPENAI_BASE_URL ||
+                      'https://api.openai.com';
+                    return raw.endsWith('/v1')
+                      ? raw
+                      : `${raw.replace(/\/$/, '')}/v1`;
+                  })(),
+                  model:
+                    env.OPENAI_MODEL ||
+                    env.VITE_OPENAI_MODEL ||
+                    'gemini-3-pro-preview',
+                },
+                options,
+              );
               res.statusCode = 200;
               res.setHeader('Content-Type', 'application/json');
               res.end(JSON.stringify({text}));
             } catch (error: unknown) {
+              const isBadRequest = error instanceof BadRequestError;
               const message =
                 error instanceof Error ? error.message : '服务器错误';
-              res.statusCode = 500;
+              res.statusCode = isBadRequest ? 400 : 500;
               res.setHeader('Content-Type', 'application/json');
               res.end(JSON.stringify({error: message}));
             }
@@ -76,7 +84,7 @@ export default defineConfig(({mode}) => {
     },
     server: {
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
-      // Do not modifyâfile watching is disabled to prevent flickering during agent edits.
+      // File watching is disabled there to prevent flickering during agent edits.
       hmr: process.env.DISABLE_HMR !== 'true',
     },
   };

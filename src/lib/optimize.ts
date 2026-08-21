@@ -1,10 +1,32 @@
-export async function generateVibePrompt(userInput: string): Promise<string> {
+import type { PromptType } from '../../lib/prompt-templates';
+
+export type OptimizeParams = {
+  userInput: string;
+  promptType: PromptType;
+  customPrompt?: string;
+  temperature: number;
+  model?: string;
+};
+
+export async function optimizePrompt({
+  userInput,
+  promptType,
+  customPrompt,
+  temperature,
+  model,
+}: OptimizeParams): Promise<string> {
   let response: Response;
   try {
     response = await fetch('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userInput }),
+      body: JSON.stringify({
+        userInput,
+        promptType,
+        customPrompt,
+        temperature,
+        model,
+      }),
     });
   } catch {
     throw new Error(

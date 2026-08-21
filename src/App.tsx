@@ -1,7 +1,43 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { Mic, Square, Sparkles, Copy, Trash2, Check, AlertCircle } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import { generateVibePrompt } from './lib/gemini';
+import { optimizePrompt } from './lib/optimize';
+import { useSettings } from './hooks/useSettings';
+import { ControlBar } from './components/ControlBar';
+import { TemplateTooltip, type TooltipState } from './components/TemplateTooltip';
+import { Toast, useToast } from './components/Toast';
+import {
+  MAX_USER_INPUT_LENGTH,
+  PROMPT_TEMPLATES,
+} from '../lib/prompt-templates';
+
+const EXAMPLE_PROMPT =
+  '你是可穿戴 Band 用户研究与产品策略分析师。基于 Garmin / Fitbit / WHOOP / Helio 在 Trustpilot、Reddit、Amazon、YouTube 的已筛选 VOC，输出中文洞察报告，找未满足需求与产品机会。';
+
+const EXAMPLE_OUTPUT = `假设：用户希望生成一份关于可穿戴设备（如 Garmin、Fitbit、WHOOP 和 Helio）在 Trustpilot、Reddit、Amazon 和 YouTube 上的用户反馈分析报告。
+
+目标：基于已筛选的用户意见和评论（VOC），输出中文洞察报告，识别未满足的需求与潜在的产品机会。
+
+具体要求：
+1. 技术栈：Python 或 R 语言进行数据处理和分析。
+2. 数据来源：Trustpilot、Reddit、Amazon 和 YouTube 上关于 Garmin、Fitbit、WHOOP 和 Helio 的用户反馈。
+3. 分析内容：
+   - 用户满意度评分
+   - 主要问题与痛点
+   - 特色功能的受欢迎程度
+   - 产品改进建议
+4. 报告形式：Word 文档或 PDF，包含图表和文字分析。
+5. 代码风格与注释要求：清晰、规范，并附有详细的注释说明数据处理步骤。
+
+约束：
+- 不得引入用户未提及的功能。
+- 必须兼容 Python 或 R 语言的常用库（如 pandas、matplotlib）。
+- 不要擅自改动原始数据，仅进行分析和报告撰写。
+
+待确认：
+1. 是否需要对特定关键词或评论进行筛选？
+2. 报告的具体格式要求是什么？
+3. 分析的时间范围是多久？`;
 
 // Type definitions for Web Speech API
 interface SpeechRecognitionEvent extends Event {
@@ -35,9 +71,40 @@ export default function App() {
   const [refinedPrompt, setRefinedPrompt] = useState('');
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  
+  const [tooltip, setTooltip] = useState<TooltipState | null>(null);
+  const [showExamples, setShowExamples] = useState(true);
+
+  const { settings, updateSettings } = useSettings();
+  const { toast, showToast } = useToast();
+
   const recognitionRef = useRef<SpeechRecognition | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const tooltipTimerRef = useRef<number | null>(null);
+
+  const handleTooltipChange = useCallback((next: TooltipState | null) => {
+    if (tooltipTimerRef.current !== null) {
+      window.clearTimeout(tooltipTimerRef.current);
+      tooltipTimerRef.current = null;
+    }
+
+    if (next) {
+      setTooltip(next);
+      return;
+    }
+
+    // 留出时间让鼠标从按钮跨过间隙移入提示词原文区域
+    tooltipTimerRef.current = window.setTimeout(() => {
+      setTooltip(null);
+      tooltipTimerRef.current = null;
+    }, 180);
+  }, []);
+
+  const keepTooltipOpen = useCallback(() => {
+    if (tooltipTimerRef.current !== null) {
+      window.clearTimeout(tooltipTimerRef.current);
+      tooltipTimerRef.current = null;
+    }
+  }, []);
 
   // Initialize Speech Recognition once on mount
   useEffect(() => {
@@ -120,6 +187,12 @@ export default function App() {
     isRecordingRef.current = isRecording;
   }, [isRecording]);
 
+  // 快捷键回调里读取最新状态，避免重复提交
+  const statusRef = useRef(status);
+  useEffect(() => {
+    statusRef.current = status;
+  }, [status]);
+
   // Handle auto-restart logic separately to avoid closure issues
   useEffect(() => {
     if (!recognitionRef.current) return;
@@ -137,6 +210,7 @@ export default function App() {
 
   const startRecording = () => {
     setError(null);
+    setShowExamples(false);
     setRawInput('');
     setInterimInput('');
     setRefinedPrompt('');
@@ -173,35 +247,83 @@ export default function App() {
     }
   }, [rawInput]);
 
-  const handleOptimize = async () => {
-    if (!rawInput.trim()) return;
-    
+  const handleOptimize = useCallback(async () => {
+    const input = rawInput.trim();
+    if (!input) {
+      showToast('请先输入或录入你的想法', 'warning');
+      return;
+    }
+    if (input.length > MAX_USER_INPUT_LENGTH) {
+      showToast(
+        `输入过长（${input.length} 字），请精简到 ${MAX_USER_INPUT_LENGTH} 字以内`,
+        'warning',
+        3600,
+      );
+      return;
+    }
+    if (statusRef.current === 'processing') return;
+
     setStatus('processing');
     setError(null);
     setRefinedPrompt('');
-    
+
     try {
-      const refined = await generateVibePrompt(rawInput.trim());
+      const refined = await optimizePrompt({
+        userInput: input,
+        promptType: settings.promptType,
+        temperature: settings.temperature,
+        model: settings.model || undefined,
+      });
       setRefinedPrompt(refined);
-    } catch (err: any) {
+      showToast('优化完成', 'success');
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : '优化失败，请检查网络或 API Key 配置。';
       console.error(err);
-      setError(err.message || '优化失败，请检查网络或 API Key 配置。');
+      setError(message);
+      showToast(message, 'error', 4000);
     } finally {
       setStatus('idle');
     }
-  };
+  }, [rawInput, settings, showToast]);
 
-  const copyToClipboard = () => {
-    navigator.clipboard.writeText(refinedPrompt);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  // Ctrl/Cmd + Enter 触发优化
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault();
+        void handleOptimize();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handleOptimize]);
+
+  const copyToClipboard = async () => {
+    try {
+      await navigator.clipboard.writeText(refinedPrompt);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+      showToast('已复制到剪贴板', 'success');
+    } catch {
+      showToast('复制失败，请手动选择文本复制', 'error', 3200);
+    }
   };
 
   const clearAll = () => {
     setRawInput('');
+    setInterimInput('');
     setRefinedPrompt('');
     setError(null);
+    setShowExamples(true);
   };
+
+  const currentTemplateLabel =
+    settings.promptType === 'custom'
+      ? PROMPT_TEMPLATES.default.label
+      : PROMPT_TEMPLATES[settings.promptType].label;
 
   return (
     <div className="flex flex-col h-screen w-full bg-[#F8FAFC] p-6 gap-6 overflow-hidden select-none">
@@ -281,6 +403,14 @@ export default function App() {
         )}
       </AnimatePresence>
 
+      {/* Control Bar: 模板 / 温度 / 模型 */}
+      <ControlBar
+        settings={settings}
+        disabled={status === 'processing'}
+        onChange={updateSettings}
+        onTooltipChange={handleTooltipChange}
+      />
+
       {/* Main Content: Split Screen */}
       <main className="flex flex-1 gap-6 overflow-hidden">
         {/* Left Panel: Raw Input (Editable) */}
@@ -290,12 +420,33 @@ export default function App() {
               <span className="w-3 h-3 bg-blue-500 border-2 border-black rounded-full" />
               实时语音转录
             </h2>
-            <span className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">Raw Input</span>
+            <span
+              className={`text-[10px] font-black uppercase tracking-[0.2em] tabular-nums ${
+                rawInput.length > MAX_USER_INPUT_LENGTH
+                  ? 'text-red-500'
+                  : 'text-slate-400'
+              }`}
+            >
+              {rawInput.length} / {MAX_USER_INPUT_LENGTH}
+            </span>
           </div>
           <div className="flex-1 relative bg-[#1E1E1E] overflow-hidden">
+            {showExamples && !rawInput && !interimInput && !isRecording && (
+              <div
+                className="absolute z-10 pointer-events-none left-6 right-6 top-6 p-4 rounded-xl border-2 border-slate-600/70 bg-slate-700/50 backdrop-blur-sm text-left opacity-70"
+              >
+                <span className="block mb-2 text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">
+                  输入示例
+                </span>
+                <span className="block text-sm leading-relaxed text-slate-300">
+                  {EXAMPLE_PROMPT}
+                </span>
+              </div>
+            )}
             <textarea
               ref={textareaRef}
               value={rawInput + interimInput}
+              onFocus={() => setShowExamples(false)}
               onChange={(e) => {
                 const val = e.target.value;
                 if (interimInput && val.endsWith(interimInput)) {
@@ -304,7 +455,7 @@ export default function App() {
                   setRawInput(val);
                 }
               }}
-              placeholder={isRecording ? "正在倾听您的想法..." : "点击“开始录音”或在此手动输入您的想法..."}
+              placeholder={isRecording ? "正在倾听您的想法..." : ""}
               className="w-full h-full p-6 font-mono text-base bg-transparent text-slate-200 resize-none outline-none leading-relaxed selection:bg-blue-500 selection:text-white"
             />
             {isRecording && (
@@ -333,6 +484,7 @@ export default function App() {
               <button
                 onClick={handleOptimize}
                 disabled={!rawInput.trim() || status === 'processing'}
+                title="快捷键 Ctrl / ⌘ + Enter"
                 className={`brutalist-button flex items-center gap-2 px-5 py-2 rounded-xl text-sm font-black uppercase transition-all ${
                   !rawInput.trim() || status === 'processing' 
                     ? 'bg-slate-100 text-slate-400 border-slate-300 shadow-none pointer-events-none' 
@@ -387,16 +539,22 @@ export default function App() {
                     </pre>
                   </div>
                 </motion.div>
-              ) : (
-                <div className="h-full flex flex-col items-center justify-center text-slate-300 gap-6">
-                  <div className="w-24 h-24 border-4 border-dashed border-slate-200 rounded-3xl flex items-center justify-center">
-                    <Sparkles size={48} className="opacity-20" />
+              ) : showExamples ? (
+                <div className="h-full flex flex-col justify-center gap-4">
+                  <div className="p-5 rounded-2xl border-2 border-dashed border-slate-300/80 bg-slate-100/70 backdrop-blur-sm text-left opacity-70 max-h-full overflow-y-auto">
+                    <span className="block mb-3 text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">
+                      通用优化 · 实际输出示例
+                    </span>
+                    <pre className="whitespace-pre-wrap font-sans text-sm leading-relaxed text-slate-500">
+                      {EXAMPLE_OUTPUT}
+                    </pre>
                   </div>
-                  <p className="font-bold text-slate-400 uppercase tracking-widest text-center">
-                    优化后的 Prompt 将显示在这里<br/>
-                    <span className="text-xs font-medium normal-case mt-2 block">包含背景、目标及任务拆分</span>
+                  <p className="text-xs font-bold text-slate-400 text-center">
+                    当前模板：{currentTemplateLabel} · 按 Ctrl / ⌘ + Enter 优化
                   </p>
                 </div>
+              ) : (
+                <div className="h-full" />
               )}
             </AnimatePresence>
           </div>
@@ -421,6 +579,13 @@ export default function App() {
            </div>
         </div>
       </footer>
+
+      <TemplateTooltip
+        state={tooltip}
+        onMouseEnter={keepTooltipOpen}
+        onMouseLeave={() => handleTooltipChange(null)}
+      />
+      <Toast toast={toast} />
     </div>
   );
 }
