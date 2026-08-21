@@ -11,33 +11,8 @@ import {
   PROMPT_TEMPLATES,
 } from '../lib/prompt-templates';
 
-const EXAMPLE_PROMPT =
+const DEFAULT_INPUT =
   '你是可穿戴 Band 用户研究与产品策略分析师。基于 Garmin / Fitbit / WHOOP / Helio 在 Trustpilot、Reddit、Amazon、YouTube 的已筛选 VOC，输出中文洞察报告，找未满足需求与产品机会。';
-
-const EXAMPLE_OUTPUT = `假设：用户希望生成一份关于可穿戴设备（如 Garmin、Fitbit、WHOOP 和 Helio）在 Trustpilot、Reddit、Amazon 和 YouTube 上的用户反馈分析报告。
-
-目标：基于已筛选的用户意见和评论（VOC），输出中文洞察报告，识别未满足的需求与潜在的产品机会。
-
-具体要求：
-1. 技术栈：Python 或 R 语言进行数据处理和分析。
-2. 数据来源：Trustpilot、Reddit、Amazon 和 YouTube 上关于 Garmin、Fitbit、WHOOP 和 Helio 的用户反馈。
-3. 分析内容：
-   - 用户满意度评分
-   - 主要问题与痛点
-   - 特色功能的受欢迎程度
-   - 产品改进建议
-4. 报告形式：Word 文档或 PDF，包含图表和文字分析。
-5. 代码风格与注释要求：清晰、规范，并附有详细的注释说明数据处理步骤。
-
-约束：
-- 不得引入用户未提及的功能。
-- 必须兼容 Python 或 R 语言的常用库（如 pandas、matplotlib）。
-- 不要擅自改动原始数据，仅进行分析和报告撰写。
-
-待确认：
-1. 是否需要对特定关键词或评论进行筛选？
-2. 报告的具体格式要求是什么？
-3. 分析的时间范围是多久？`;
 
 // Type definitions for Web Speech API
 interface SpeechRecognitionEvent extends Event {
@@ -66,13 +41,12 @@ declare global {
 export default function App() {
   const [isRecording, setIsRecording] = useState(false);
   const [status, setStatus] = useState<'idle' | 'recording' | 'processing'>('idle');
-  const [rawInput, setRawInput] = useState('');
+  const [rawInput, setRawInput] = useState(DEFAULT_INPUT);
   const [interimInput, setInterimInput] = useState('');
   const [refinedPrompt, setRefinedPrompt] = useState('');
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [tooltip, setTooltip] = useState<TooltipState | null>(null);
-  const [showExamples, setShowExamples] = useState(true);
 
   const { settings, updateSettings } = useSettings();
   const { toast, showToast } = useToast();
@@ -210,7 +184,6 @@ export default function App() {
 
   const startRecording = () => {
     setError(null);
-    setShowExamples(false);
     setRawInput('');
     setInterimInput('');
     setRefinedPrompt('');
@@ -317,7 +290,6 @@ export default function App() {
     setInterimInput('');
     setRefinedPrompt('');
     setError(null);
-    setShowExamples(true);
   };
 
   const currentTemplateLabel =
@@ -431,22 +403,9 @@ export default function App() {
             </span>
           </div>
           <div className="flex-1 relative bg-[#1E1E1E] overflow-hidden">
-            {showExamples && !rawInput && !interimInput && !isRecording && (
-              <div
-                className="absolute z-10 pointer-events-none left-6 right-6 top-6 p-4 rounded-xl border-2 border-slate-600/70 bg-slate-700/50 backdrop-blur-sm text-left opacity-70"
-              >
-                <span className="block mb-2 text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">
-                  输入示例
-                </span>
-                <span className="block text-sm leading-relaxed text-slate-300">
-                  {EXAMPLE_PROMPT}
-                </span>
-              </div>
-            )}
             <textarea
               ref={textareaRef}
               value={rawInput + interimInput}
-              onFocus={() => setShowExamples(false)}
               onChange={(e) => {
                 const val = e.target.value;
                 if (interimInput && val.endsWith(interimInput)) {
@@ -455,7 +414,7 @@ export default function App() {
                   setRawInput(val);
                 }
               }}
-              placeholder={isRecording ? "正在倾听您的想法..." : ""}
+              placeholder={isRecording ? "正在倾听您的想法..." : "在此输入你的想法..."}
               className="w-full h-full p-6 font-mono text-base bg-transparent text-slate-200 resize-none outline-none leading-relaxed selection:bg-blue-500 selection:text-white"
             />
             {isRecording && (
@@ -539,22 +498,12 @@ export default function App() {
                     </pre>
                   </div>
                 </motion.div>
-              ) : showExamples ? (
-                <div className="h-full flex flex-col justify-center gap-4">
-                  <div className="p-5 rounded-2xl border-2 border-dashed border-slate-300/80 bg-slate-100/70 backdrop-blur-sm text-left opacity-70 max-h-full overflow-y-auto">
-                    <span className="block mb-3 text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">
-                      通用优化 · 实际输出示例
-                    </span>
-                    <pre className="whitespace-pre-wrap font-sans text-sm leading-relaxed text-slate-500">
-                      {EXAMPLE_OUTPUT}
-                    </pre>
-                  </div>
+              ) : (
+                <div className="h-full flex items-center justify-center">
                   <p className="text-xs font-bold text-slate-400 text-center">
                     当前模板：{currentTemplateLabel} · 按 Ctrl / ⌘ + Enter 优化
                   </p>
                 </div>
-              ) : (
-                <div className="h-full" />
               )}
             </AnimatePresence>
           </div>

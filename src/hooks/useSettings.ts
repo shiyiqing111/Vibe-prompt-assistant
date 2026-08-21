@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { isAllowedModel } from '../../lib/models';
+import { DEFAULT_MODEL, isAllowedModel } from '../../lib/models';
 import {
   DEFAULT_PROMPT_TYPE,
   DEFAULT_TEMPERATURE,
@@ -19,7 +19,7 @@ export type Settings = {
 const DEFAULT_SETTINGS: Settings = {
   promptType: DEFAULT_PROMPT_TYPE,
   temperature: DEFAULT_TEMPERATURE,
-  model: '',
+  model: DEFAULT_MODEL,
   customPrompt: '',
 };
 
@@ -41,7 +41,10 @@ function readStoredSettings(): Settings {
         parsed.temperature <= 1
           ? parsed.temperature
           : DEFAULT_SETTINGS.temperature,
-      model: isAllowedModel(parsed.model) ? parsed.model : DEFAULT_SETTINGS.model,
+      model:
+        isAllowedModel(parsed.model) && parsed.model
+          ? parsed.model
+          : DEFAULT_SETTINGS.model,
       customPrompt:
         typeof parsed.customPrompt === 'string'
           ? parsed.customPrompt

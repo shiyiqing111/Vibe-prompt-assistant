@@ -14,9 +14,9 @@ Vibe Prompt Assistant 是一个基于 React 和 Vercel Serverless API 的 Prompt
   - 结构化详细：按完整要素拆解复杂任务
 - 模板原文预览：鼠标悬浮模板按钮即可查看完整 System Prompt，原文区域支持滚动
 - 温度控制：调节模型输出的稳定性与创造性
-- 模型选择：支持服务端默认模型及预设 Gemini 模型
+- 模型选择：默认 MiniMax M2.7 Fast，可选 MiniMax M2.7
 - Ollama 自动兜底：云端接口失败、限流或不可用时自动切换本地/公网 Ollama
-- 示例展示：输入框和输出框内置 Band 用户研究示例
+- 打开页面自动填入默认输入文本
 - 快捷操作：复制、清空、`Ctrl/Cmd + Enter` 优化
 - 设置持久化：模板、温度和模型选择保存在浏览器 localStorage
 

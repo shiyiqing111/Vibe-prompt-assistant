@@ -1,4 +1,4 @@
-import { isAllowedModel } from './models';
+import { DEFAULT_MODEL, isAllowedModel } from './models';
 import {
   DEFAULT_PROMPT_TYPE,
   DEFAULT_TEMPERATURE,
@@ -60,7 +60,8 @@ export function parseOptimizeRequest(raw: unknown): OptimizeRequest {
       ? Math.min(1, Math.max(0, rawTemperature))
       : DEFAULT_TEMPERATURE;
 
-  const model = isAllowedModel(body.model) && body.model ? body.model : undefined;
+  const model =
+    isAllowedModel(body.model) && body.model ? body.model : DEFAULT_MODEL;
 
   return {
     userInput: userInput.trim(),
