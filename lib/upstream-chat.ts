@@ -220,6 +220,7 @@ async function callOllamaFallback(
             options.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS,
         },
       }),
+      signal: AbortSignal.timeout(4000),
     });
   } catch (error) {
     const cause = (error as { cause?: { code?: string; message?: string } })
@@ -250,9 +251,18 @@ async function callOllamaFallback(
   return stripOuterCodeFence(text);
 }
 
+function isLocalOllamaUrl(baseURL: string): boolean {
+  try {
+    const host = new URL(baseURL).hostname;
+    return host === '127.0.0.1' || host === 'localhost';
+  } catch {
+    return true;
+  }
+}
+
 /**
- * 优先调用配置的 OpenAI 兼容服务；网络、鉴权、限流或模型故障时，
- * 自动切换到 Ollama。若两边都失败，同时保留两个错误原因便于排查。
+ * 优先调用配置的 OpenAI 兼容服务；失败后再尝试 Ollama。
+ * Vercel 上如果 Ollama 仍指向本机地址，则跳过兜底，避免请求一直挂起直到超时。
  */
 export async function callUpstreamChat(
   userInput: string,
@@ -262,6 +272,16 @@ export async function callUpstreamChat(
   try {
     return await callPrimaryChat(userInput, config, options);
   } catch (primaryError) {
+    const ollamaBase = (
+      process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434'
+    ).replace(/\/$/, '');
+    const skipOllama =
+      Boolean(process.env.VERCEL) && isLocalOllamaUrl(ollamaBase);
+
+    if (skipOllama) {
+      throw primaryError;
+    }
+
     try {
       return await callOllamaFallback(userInput, options);
     } catch (ollamaError) {

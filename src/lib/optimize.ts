@@ -38,7 +38,9 @@ export async function optimizePrompt({
   try {
     data = await response.json();
   } catch {
-    throw new Error('服务器返回了无效响应。');
+    throw new Error(
+      `服务器返回了无效响应 (HTTP ${response.status})。请确认已 Redeploy，并检查 Vercel 函数日志。`,
+    );
   }
 
   if (!response.ok) {

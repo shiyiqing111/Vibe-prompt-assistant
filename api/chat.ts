@@ -1,7 +1,13 @@
 import { BadRequestError, parseOptimizeRequest } from '../lib/parse-request';
 import { callUpstreamChat } from '../lib/upstream-chat';
 
+export const config = {
+  maxDuration: 60,
+};
+
 export default async function handler(req: any, res: any) {
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
   }
