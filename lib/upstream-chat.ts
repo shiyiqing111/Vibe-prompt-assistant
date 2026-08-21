@@ -21,16 +21,32 @@ export type OptimizeOptions = {
   maxOutputTokens?: number;
 };
 
-export function getUpstreamConfig(env: NodeJS.ProcessEnv = process.env): UpstreamConfig {
-  const apiKey = env.OPENAI_API_KEY || env.VITE_OPENAI_API_KEY || '';
+type EnvMap = Record<string, string | undefined>;
+
+export function getUpstreamConfig(env: EnvMap = process.env): UpstreamConfig {
+  const apiKey =
+    env.OPENAI_API_KEY ||
+    env.ANTHROPIC_AUTH_TOKEN ||
+    env.ANTHROPIC_API_KEY ||
+    env.VITE_OPENAI_API_KEY ||
+    '';
   const rawBase =
-    env.OPENAI_BASE_URL || env.VITE_OPENAI_BASE_URL || 'https://api.openai.com';
-  const baseURL = rawBase.endsWith('/v1')
-    ? rawBase
-    : `${rawBase.replace(/\/$/, '')}/v1`;
-  const model = env.OPENAI_MODEL || env.VITE_OPENAI_MODEL || 'gemini-3-pro-preview';
+    env.OPENAI_BASE_URL ||
+    env.ANTHROPIC_BASE_URL ||
+    env.VITE_OPENAI_BASE_URL ||
+    'https://api.openai.com';
+  const baseURL = rawBase.replace(/\/$/, '');
+  const model =
+    env.OPENAI_MODEL ||
+    env.ANTHROPIC_MODEL ||
+    env.VITE_OPENAI_MODEL ||
+    'MiniMax-M2.7-highspeed';
 
   return { apiKey, baseURL, model };
+}
+
+function openAiBaseURL(baseURL: string): string {
+  return baseURL.endsWith('/v1') ? baseURL : `${baseURL}/v1`;
 }
 
 function clampTemperature(value: unknown): number {
@@ -87,7 +103,8 @@ async function callPrimaryChat(
 
   let response: Response;
   try {
-    response = await fetch(`${baseURL}/chat/completions`, {
+    // 先走 OpenAI 兼容接口；多数中转站（含 Gotoken）同时支持这套协议
+    response = await fetch(`${openAiBaseURL(baseURL)}/chat/completions`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

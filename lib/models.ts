@@ -10,10 +10,9 @@ export type ModelOption = {
  * 避免任意模型名被透传到上游计费接口。
  */
 export const MODEL_OPTIONS: ModelOption[] = [
-  { value: '', label: '服务端默认', hint: '使用环境变量 OPENAI_MODEL 配置的模型' },
-  { value: 'gemini-3-pro-preview', label: 'Gemini 3 Pro', hint: '质量最高，速度较慢' },
-  { value: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash', hint: '质量与速度均衡' },
-  { value: 'gemini-2.0-flash-lite', label: 'Gemini 2.0 Flash Lite', hint: '速度最快，成本最低' },
+  { value: '', label: '服务端默认', hint: '使用环境变量 OPENAI_MODEL / ANTHROPIC_MODEL' },
+  { value: 'MiniMax-M2.7-highspeed', label: 'MiniMax M2.7 Fast', hint: 'Gotoken 当前可用的快速模型' },
+  { value: 'MiniMax-M2.7', label: 'MiniMax M2.7', hint: '质量更好，速度稍慢' },
 ];
 
 export function isAllowedModel(value: unknown): value is string {

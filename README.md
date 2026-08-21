@@ -68,10 +68,15 @@ cp .env.example .env
 编辑 `.env`：
 
 ```env
-# 云端 OpenAI 兼容接口
+# 云端 OpenAI 兼容接口（Gotoken 等中转站）
 OPENAI_API_KEY=sk-your-api-key
-OPENAI_BASE_URL=https://your-api-host.example
-OPENAI_MODEL=gemini-3-pro-preview
+OPENAI_BASE_URL=https://api.gotoken.top
+OPENAI_MODEL=MiniMax-M2.7-highspeed
+
+# Claude Code 同名变量也可识别
+ANTHROPIC_AUTH_TOKEN=sk-your-api-key
+ANTHROPIC_BASE_URL=https://api.gotoken.top
+ANTHROPIC_MODEL=MiniMax-M2.7-highspeed
 
 # Ollama 自动兜底
 OLLAMA_BASE_URL=http://127.0.0.1:11434

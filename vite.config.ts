@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react';
 import path from 'path';
 import {defineConfig, loadEnv} from 'vite';
 import {BadRequestError, parseOptimizeRequest} from './lib/parse-request';
-import {callUpstreamChat} from './lib/upstream-chat';
+import {callUpstreamChat, getUpstreamConfig} from './lib/upstream-chat';
 
 function apiChatDevPlugin(mode: string) {
   const env = loadEnv(mode, '.', '');
@@ -37,23 +37,7 @@ function apiChatDevPlugin(mode: string) {
               );
               const text = await callUpstreamChat(
                 userInput,
-                {
-                  apiKey:
-                    env.OPENAI_API_KEY || env.VITE_OPENAI_API_KEY || '',
-                  baseURL: (() => {
-                    const raw =
-                      env.OPENAI_BASE_URL ||
-                      env.VITE_OPENAI_BASE_URL ||
-                      'https://api.openai.com';
-                    return raw.endsWith('/v1')
-                      ? raw
-                      : `${raw.replace(/\/$/, '')}/v1`;
-                  })(),
-                  model:
-                    env.OPENAI_MODEL ||
-                    env.VITE_OPENAI_MODEL ||
-                    'gemini-3-pro-preview',
-                },
+                getUpstreamConfig(env),
                 options,
               );
               res.statusCode = 200;
